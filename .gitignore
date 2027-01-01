@@ -1,2 +1,13 @@
 __pycache__/
 *.pt
+private/
+*.pth
+*.ckpt
+*.mbm
+*.npy
+*.npz
+*.part
+*.u8
+*.zip
+*.tmp
+/*.json
