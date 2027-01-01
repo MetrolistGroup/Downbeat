@@ -20,6 +20,11 @@ def export(checkpoint):
     model = BeatModel(**saved["config"]).eval()
     model.load_state_dict(saved["weights"])
     config = model.config
+    # For folded scales, 1 + eps must round to 1 in float32. PyTorch requires positive eps.
+    if saved.get("folded", False):
+        for layer in model.modules():
+            if isinstance(layer, (torch.nn.BatchNorm1d, torch.nn.BatchNorm2d)):
+                layer.eps = 1e-8
     output = bytearray(
         struct.pack("<8i", MAGIC, *config["channels"], config["features"], config["width"], config["heads"], config["hidden"])
     )

@@ -85,7 +85,7 @@ class BeatModel(nn.Module):
         self.register_buffer("cosines", turns.cos(), persistent=False)
         self.register_buffer("sines", turns.sin(), persistent=False)
 
-    def forward(self, spectrogram):
+    def forward(self, spectrogram, phase=None):
         """Spectrograms (batch, frames, bins) to beat and downbeat logits (batch, frames, 2)."""
         batch, frames, _ = spectrogram.shape
         x = self.input_norm(spectrogram.transpose(1, 2)).transpose(1, 2)[:, None]
@@ -97,8 +97,10 @@ class BeatModel(nn.Module):
         tokens = self.down(x.reshape(batch, frames // STEP, -1))
         for block in self.blocks:
             tokens = block(tokens, self.cosines[: frames // STEP], self.sines[: frames // STEP])
-        x = x + self.up(self.up_norm(tokens)).reshape(batch, frames, -1)
+        context = self.up_norm(tokens)
+        x = x + self.up(context).reshape(batch, frames, -1)
         x = x + self.combine(F.relu(self.smooth(x.transpose(1, 2)).transpose(1, 2)))
         beat, downbeat = self.output(F.relu(x)).unbind(-1)
         # A downbeat is a beat too.
-        return torch.stack([beat + downbeat, downbeat], -1)
+        out = torch.stack([beat + downbeat, downbeat], -1)
+        return out if phase is None else (out, phase(context))
